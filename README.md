@@ -71,7 +71,17 @@ Results are from the project team's documented lab tests, not an independently r
 - [Security controls and limitations](docs/security.md)
 - [Reproduction and setup guide](docs/setup.md)
 
-The reviewed source bundle and EVE-NG topology are pending upload. They will be distributed with lab credential placeholders rather than original passwords. Obtain vendor images separately.
+## Download and reproduce the lab
+
+- [Manufacturing Campus Lab — source code and EVE-NG topology (ZIP)](Manufacturing-Campus-Lab-Portfolio.zip)
+
+1. Open the ZIP file link and select GitHub's download option, then extract the archive locally.
+2. Obtain authorized Arista vEOS-lab, pfSense and other required images separately; they are not included.
+3. Import the EVE-NG topology. Apply the supplied switch configuration stages and configure the firewall pair using the reference configurations.
+4. Replace credential placeholders with unique lab-only values and recreate any required local certificates. Configure the external Ubuntu Splunk server and agent bridges for your own environment.
+5. Follow the [setup guide](docs/setup.md) and [verification matrix](docs/verification.md).
+
+The archive contains the project configurations, scripts, dashboards and topology, rather than a preconfigured virtual machine image. The topology has no embedded startup configurations. The full lab has not been independently rerun from this portfolio bundle.
 
 ## Project scope and limitations
 
