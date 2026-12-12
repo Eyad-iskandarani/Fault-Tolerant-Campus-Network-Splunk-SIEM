@@ -15,6 +15,14 @@ A collaborative graduation project at Al-Ahliyya Amman University, demonstrating
 
 ## Architecture
 
+### EVE-NG implementation
+
+![Three-tier manufacturing campus topology in EVE-NG](Campus-Network-Topology.png)
+
+*Actual lab topology, including redundant firewall, core, distribution and access layers. The far-right endpoint is partially cropped in this screenshot.*
+
+### Logical topology
+
 ```mermaid
 flowchart TD
     WAN[Lab WAN]
@@ -63,6 +71,32 @@ Simplified logical diagram: physical port-channel members, shared transit segmen
 | Expanded network monitoring | 11/11 switches polled |
 
 Results are from the project team's documented lab tests, not an independently rerun benchmark.
+
+## Implementation and testing evidence
+
+### Splunk monitoring dashboard
+
+![Splunk dashboard showing network monitoring](Splunk-Monitoring-Dashboard.png)
+
+The captured dashboard shows 11/11 switches polled, one connected forwarder and 0% measured Production-to-QC packet loss in the displayed monitoring window. A link-down event and port-channel traffic counters are also visible.
+
+### pfSense high availability
+
+![CARP master and backup roles](pfSense-CARP-High-Availability.png)
+
+FW1 is MASTER and FW2 is BACKUP for the WAN, LAN and DMZ virtual IPs in this normal-operation snapshot.
+
+### Firewall policy enforcement and SIEM logging
+
+![Blocked firewall traffic recorded in Splunk](Splunk-Firewall-Block-Events.png)
+
+Five logged ICMP block events demonstrate the tested Administration-to-DMZ restriction.
+
+### Firewall failover test
+
+![Continuous ping results during firewall failover](Firewall-Failover-Test.png)
+
+The Production endpoint and DMZ host each show two missed ping replies followed by successful replies. The original report identifies this as the primary-firewall failover test (T28).
 
 ## Documentation
 
