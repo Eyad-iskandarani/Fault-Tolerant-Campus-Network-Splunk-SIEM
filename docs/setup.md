@@ -1,5 +1,7 @@
 # Reproduction guide
 
+Download and extract the [source and topology archive](../Manufacturing-Campus-Lab-Portfolio.zip) before following this guide.
+
 ## Prerequisites
 
 - EVE-NG Community 6.2 (original lab version: 6.2.0-4)
