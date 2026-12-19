@@ -11,7 +11,7 @@ A collaborative graduation project at Al-Ahliyya Amman University, demonstrating
 | Edge security | 2 pfSense firewalls, CARP, pfsync, DMZ, NAT |
 | Segmentation | 7 functional VLANs plus an unused native/parking VLAN |
 | Monitoring | Splunk Enterprise, syslog, SNMP, Universal Forwarder |
-| Verification | 29/29 tests documented as passed |
+| Verification | 30/30 tests documented as passed in the revised report |
 
 ## Architecture
 
@@ -54,7 +54,7 @@ Simplified logical diagram: physical port-channel members, shared transit segmen
 - VLANs, 802.1Q trunks and SVI-based routing.
 - Rapid PVST+ root split aligned with VRRP gateway roles; redundant LACP port-channels.
 - Routed core connectivity with OSPF area 0 and equal-cost multipath.
-- Stateful pfSense firewall policies with redundant virtual IPs, state synchronization, configuration synchronization, and department-based DMZ access.
+- Stateful pfSense firewall policies with redundant virtual IPs, state synchronization, configuration synchronization, and updated campus/DMZ access policies with 1:1 NAT.
 - Splunk Enterprise dashboards, switch and firewall syslog, SNMP counters, Bash-based path probes and Universal Forwarder telemetry.
 
 ## Documented failover results
@@ -66,7 +66,8 @@ Simplified logical diagram: physical port-channel members, shared transit segmen
 | Core port-channel member removal | 0/59 pings lost |
 | Core switch stopped | 2 pings lost |
 | Primary firewall stopped | 2 pings lost per tested host |
-| Unauthorized administration-to-DMZ traffic | Blocked and logged |
+| Campus-to-DMZ (Production and Administration tested) | 5/5 replies each |
+| Simulated outside host to DMZ via 1:1 NAT | 4/4 replies (T30) |
 | DMZ-to-campus test | Blocked |
 | Expanded network monitoring | 11/11 switches polled |
 
@@ -84,24 +85,28 @@ The captured dashboard shows 11/11 switches polled, one connected forwarder and 
 
 ![CARP master and backup roles](pfSense-CARP-High-Availability.png)
 
-FW1 is MASTER and FW2 is BACKUP for the WAN, LAN and DMZ virtual IPs in this normal-operation snapshot.
+Historical normal-operation snapshot: FW1 is MASTER and FW2 is BACKUP for the original WAN, LAN and DMZ virtual IPs. The revised configuration adds a fourth CARP VIP on the simulated WAN.
 
 ### Firewall policy enforcement and SIEM logging
 
 ![Blocked firewall traffic recorded in Splunk](Splunk-Firewall-Block-Events.png)
 
-Five logged ICMP block events demonstrate the tested Administration-to-DMZ restriction.
+This screenshot records the **original** Production-only DMZ policy, under which Administration-to-DMZ traffic was blocked. The revised policy allows all campus departments to reach the DMZ and explicitly blocks and logs new IPv4 DMZ-to-campus connections. The revised report documents both the new allowed Administration-to-DMZ flow and the blocked DMZ-to-campus flow.
 
 ### Firewall failover test
 
 ![Continuous ping results during firewall failover](Firewall-Failover-Test.png)
 
-The Production endpoint and DMZ host each show two missed ping replies followed by successful replies. The original report identifies this as the primary-firewall failover test (T28).
+The Production endpoint and DMZ host each show two missed ping replies followed by successful replies. The original report identifies this as the primary-firewall failover test (T28). This evidence covers the original three VIPs; failover of the newly added fourth VIP should be tested separately.
+
+## Firewall policy update — 19 December 2026
+
+The revised Stage 5 policy allows all campus departments to reach the DMZ, publishes the DMZ server via a fourth CARP VIP and 1:1 NAT on the private simulated WAN, and explicitly blocks and logs new IPv4 DMZ-to-campus traffic. The revised report adds test T30 for outside-to-DMZ reachability and updates T24–T27. The WAN rule allows all IPv4 protocols in the isolated lab; production deployments should restrict it to required service ports. See the [security notes](docs/security.md) for details.
 
 ## Documentation
 
 - [Network architecture and addressing](docs/architecture.md)
-- [Verification matrix — 29 tests](docs/verification.md)
+- [Verification matrix — 30 tests](docs/verification.md)
 - [Security controls and limitations](docs/security.md)
 - [Reproduction and setup guide](docs/setup.md)
 
@@ -109,7 +114,14 @@ The Production endpoint and DMZ host each show two missed ping replies followed 
 
 - [Manufacturing Campus Lab — source code and EVE-NG topology (ZIP)](Manufacturing-Campus-Lab-Portfolio.zip)
 
-1. Open the ZIP file link and select GitHub's download option, then extract the archive locally.
+The updated Stage 5 reference files are also available separately:
+
+- [Stage 5 README](project04/README_STAGE5.txt)
+- [FW1 reference configuration](project04/configs/stage5/config-FW1.xml)
+- [FW2 reference configuration](project04/configs/stage5/config-FW2.xml)
+- [Firewall settings and change log](project04/configs/stage5/FW1_FW2_pfSense_settings.txt)
+
+1. Open the ZIP file link and select GitHub's download option, then extract the archive locally. Use the four updated reference files above in place of their counterparts in the extracted `project04` folder if the archive is the earlier revision. The separately published reference files are authoritative for the 19 December firewall update.
 2. Obtain authorized Arista vEOS-lab, pfSense and other required images separately; they are not included.
 3. Import the EVE-NG topology. Apply the supplied switch configuration stages and configure the firewall pair using the reference configurations.
 4. Replace credential placeholders with unique lab-only values and recreate any required local certificates. Configure the external Ubuntu Splunk server and agent bridges for your own environment.
