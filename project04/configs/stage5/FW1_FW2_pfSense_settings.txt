@@ -1,0 +1,100 @@
+=====================================================================
+ PROJECT 04 - STAGE 5: pfSense FIREWALL PAIR (FW1 + FW2), CARP HA, DMZ
+=====================================================================
+pfSense CE 2.7.2 (EVE-NG QEMU image folder: pfsense-2.7.2, virtioa.qcow2
++ cdrom.iso; after install rename cdrom.iso -> cdrom.iso.bak). Console: VNC.
+The full configuration backups (Diagnostics > Backup & Restore > Download
+configuration as XML) are config-FW1.xml and config-FW2.xml.
+
+EVE-NG CABLING (both firewalls)
+  e0 vtnet0 WAN  -> Management(Cloud0) (VMware NAT 192.168.181.0/24)
+  e1 vtnet1 LAN  -> FW-LAN bridge (C1 Et11, C2 Et11)
+  e2 vtnet2 OPT1 "DMZ"  -> DMZ bridge (DMZ-SRV eth0)
+  e3 vtnet3 OPT2 "SYNC" -> SYNC bridge (FW1 <-> FW2 only)
+
+INTERFACES            FW1                 FW2                 CARP VIP (VHID)
+  WAN  vtnet0         192.168.181.101/24  192.168.181.102/24  192.168.181.100 (1)
+  LAN  vtnet1         10.255.1.11/24      10.255.1.12/24      10.255.1.1      (2)
+  DMZ  vtnet2         10.30.10.2/24       10.30.10.3/24       10.30.10.1      (3)
+  SYNC vtnet3         10.255.2.1/24       10.255.2.2/24       -
+  WAN gateway WANGW 192.168.181.2 (default). WAN: Block RFC1918 OFF,
+  Block bogons ON.
+
+WIZARD: hostname FW1 / FW2, domain mfg.lan, DNS 8.8.8.8 + 8.8.4.4,
+        time zone Asia/Amman, admin password REPLACE_ADMIN_PASSWORD (same on both).
+First GUI access: console option 8 -> pfctl -d (filter off once).
+
+ROUTING (FW1, synced)
+  Gateway CORE_VIP  interface LAN  10.255.1.4  (VRRP 1 on C1/C2)
+  Static route 10.0.0.0/8 via CORE_VIP "Campus (all blocks) via cores"
+
+ALIAS (FW1, synced)
+  PROD_NETS  network  10.10.10.0/24, 10.20.10.0/24  (kept; no rule uses it after the
+             DMZ access change of 19 Dec - see CHANGE LOG)
+
+OUTBOUND NAT (FW1, synced): Hybrid
+  WAN  source 10.0.0.0/8 -> 192.168.181.100 (WAN CARP VIP) "NAT campus to internet"
+
+1:1 NAT (FW1, synced) - publishes the DMZ server to the outside
+  WAN  external 192.168.181.110 <-> internal 10.30.10.10, destination any
+       "Publish DMZ server"
+
+RULES (first match wins, anything else blocked)
+  WAN  1 pass  any  any                 -> 10.30.10.10          log  Allow internet to DMZ server
+  WAN  2 pass  TCP  192.168.181.0/24    -> This Firewall :443   log  Allow admin GUI
+  LAN  1 pass  IPv4 10.0.0.0/8          -> 10.30.10.0/24        log  Allow campus to DMZ
+  LAN  2 pass  IPv4 10.0.0.0/8          -> any                       Allow campus to internet
+  OPT1 1 pass  ICMP echoreq OPT1 subnets-> This Firewall (self)      Allow DMZ ping to gateway
+  OPT1 2 block IPv4 OPT1 subnets        -> 10.0.0.0/8           log  Block DMZ to campus (logged)
+  OPT1 3 pass  IPv4 OPT1 subnets        -> NOT 10.0.0.0/8            Allow DMZ to internet only
+  SYNC 1 pass  any  SYNC subnets        -> any                       Allow pfsync + config sync (FW1 and FW2)
+  (With 1:1 NAT the WAN rule uses the internal address 10.30.10.10.)
+
+DMZ ACCESS MODEL
+  campus   -> DMZ      allowed (all departments)
+  internet -> DMZ      allowed through 192.168.181.110 (1:1 NAT)
+  DMZ      -> internet allowed
+  DMZ      -> campus   blocked and logged (a hacked DMZ server cannot reach inside)
+  internet -> campus   blocked (no inbound rule; only replies to inside connections)
+  In production the WAN rule would allow only the published service ports
+  (for example TCP 80/443) instead of any.
+
+VIRTUAL IPs (FW1, synced; CARP password REPLACE_CARP, base 1, skew 0 -> FW2 gets 100)
+  WAN  192.168.181.100/24 VHID 1  WAN CARP VIP
+  LAN  10.255.1.1/24      VHID 2  LAN CARP VIP
+  OPT1 10.30.10.1/24      VHID 3  DMZ CARP VIP
+  WAN  192.168.181.110/24 VHID 4  DMZ server public IP (used by the 1:1 NAT)
+
+HIGH AVAILABILITY
+  FW1: Synchronize states ON, interface SYNC, pfsync peer 10.255.2.2
+       Synchronize Config to IP 10.255.2.2, user admin, password REPLACE_ADMIN_PASSWORD,
+       all options ticked
+  FW2: Synchronize states ON, interface SYNC, pfsync peer 10.255.2.1
+       (no config sync from FW2)
+
+REMOTE LOGGING (Status > System Logs > Settings)
+  Enable, source LAN, IPv4, server 10.10.60.100:514, Firewall Events
+
+TESTS
+  T22 PROD-PC1 ping 8.8.8.8 / google.com          5/5, ttl=125
+  T23 PROD-PC1 ping 10.30.10.10                    5/5, ttl=61
+  T24 ADM-PC2  ping 10.30.10.10                    5/5, ttl=61 (all departments may reach the DMZ)
+  T25 DMZ-SRV  ping 10.30.10.1 / 8.8.8.8           5/5 / 5/5
+      DMZ-SRV  ping 10.10.10.11                    timeout, blocked and logged
+  T26 Splunk filterlog search                      block 10.30.10.10 -> 10.10.10.11 (vtnet2)
+                                                   pass 10.10.50.12 -> 10.30.10.10 (vtnet1)
+  T27 FW2 rules/NAT/VIPs copied, both host IDs     ok, 4 VIPs BACKUP on FW2
+  T28 stop FW1 during pings                        2 lost each, FW2 MASTER
+  T29 start FW1                                    FW1 MASTER, FW2 BACKUP
+  T30 Windows host ping 192.168.181.110            4/4, ttl=63 (internet -> DMZ via 1:1 NAT)
+
+CHANGE LOG
+  19 Dec 2026 (supervisor's DMZ requirement: internal and external networks must
+  reach the DMZ)
+    - LAN rule 1 source PROD_NETS -> 10.0.0.0/8, renamed "Allow campus to DMZ"
+    - LAN rule "Block other departments to DMZ" deleted
+    - OPT1 rule "Block DMZ to campus (logged)" added as rule 2
+    - OPT1 rule 1 destination OPT1 address -> This Firewall (self), so the DMZ server
+      can ping its CARP gateway 10.30.10.1
+    - CARP VIP 192.168.181.110 (VHID 4), 1:1 NAT 192.168.181.110 <-> 10.30.10.10 and
+      WAN rule "Allow internet to DMZ server" added
