@@ -19,8 +19,8 @@ The VRRP virtual gateway is .1; distribution SVIs use .2 and .3. In each block, 
 
 ## Edge and monitoring
 
-pfSense uses CARP virtual IPs, pfsync and XMLRPC configuration synchronization. Production may reach the DMZ; other departments are blocked from it. The DMZ cannot initiate traffic into campus subnets under the documented rules. NAT provides lab internet access.
+pfSense uses CARP virtual IPs, pfsync and XMLRPC configuration synchronization. The revised 19 December 2026 policy permits all campus departments to reach the DMZ. The IPv4 DMZ-to-campus block is explicit and logged; the DMZ can reach its CARP gateway and the simulated internet. A fourth CARP VIP (VHID 4, 192.168.181.110/24) on the private lab WAN publishes the DMZ server (10.30.10.10) through 1:1 NAT. This is reachability from the simulated outside/VMware NAT network, not public Internet exposure. Outbound NAT provides lab internet access.
 
 Splunk Enterprise collects switch syslog and SNMP counters, firewall syslog, and Linux agent telemetry. The agent measures the Production-to-QC path. VLAN separation alone does not enforce all interdepartmental security policies.
 
-Source: original graduation report, Chapters 4–5.
+Source: revised graduation report, Chapters 4–5 and Stage 5 configuration files (19 December 2026).
